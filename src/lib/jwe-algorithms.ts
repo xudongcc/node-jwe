@@ -305,11 +305,21 @@ const ENCRYPTIONS: Readonly<
 );
 
 /**
+ * Subset of `JweAlgorithmDescriptor` entries that transport (wrap or encrypt) a separate CEK.
+ */
+export type JweCekTransportDescriptor = Exclude<
+  JweAlgorithmDescriptor,
+  { family: "dir" } | { family: "ECDH"; kwBits?: undefined }
+>;
+
+/**
  * Checks whether a key management algorithm wraps or encrypts a separate CEK.
  * @param entry - JWE key management descriptor.
  * @returns `true` for CEK-transport algorithms (`false` for `"dir"` and `"ECDH-ES"`).
  */
-export function isCekTransport(entry: JweAlgorithmDescriptor): boolean {
+export function isCekTransport(
+  entry: JweAlgorithmDescriptor,
+): entry is JweCekTransportDescriptor {
   return (
     entry.family !== "dir" &&
     !(entry.family === "ECDH" && entry.kwBits === undefined)
@@ -328,15 +338,9 @@ export function tryResolveJweAlgorithm(
 }
 
 /**
- * Resolves a JWE `"alg"` identifier to its key management descriptor.
- * @param alg - Candidate JWE `"alg"` header value.
- * @returns Descriptor for the supported JWE key management algorithm.
+ * Throws `JOSENotSupported` for an unknown or unsupported JWE `"alg"` header value.
  */
-export function resolveJweAlgorithm(alg: string): JweAlgorithmDescriptor {
-  const entry = ALGORITHMS[alg];
-  if (entry !== undefined) {
-    return entry;
-  }
+export function unsupportedJweAlgorithm(): never {
   throw new JOSENotSupported(
     'Invalid or unsupported "alg" (JWE Algorithm) header value',
   );

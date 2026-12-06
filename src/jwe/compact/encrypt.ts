@@ -1,7 +1,8 @@
 import {
-  type CompactEncryptInput,
-  encryptCompact,
-  encryptCompactSync,
+  compactJwe,
+  createJwe,
+  createJweSync,
+  type EncryptInput,
 } from "../../lib/jwe-encrypt.js";
 import { assertNotSet, assertUint8Array } from "../../lib/validate.js";
 import type {
@@ -15,7 +16,7 @@ import type {
  * Builds and encrypts RFC 7516 Compact JWE tokens asynchronously or synchronously.
  */
 export class CompactEncrypt {
-  readonly #input: CompactEncryptInput;
+  readonly #input: EncryptInput;
 
   /**
    * Creates a new `CompactEncrypt` builder for the given binary plaintext.
@@ -23,13 +24,7 @@ export class CompactEncrypt {
    */
   constructor(plaintext: Uint8Array) {
     assertUint8Array(plaintext, "plaintext");
-    this.#input = {
-      plaintext,
-      protectedHeader: undefined,
-      cek: undefined,
-      iv: undefined,
-      keyManagementParameters: undefined,
-    };
+    this.#input = { plaintext };
   }
 
   /**
@@ -88,7 +83,7 @@ export class CompactEncrypt {
    * @returns Compact JWE string.
    */
   encryptSync(key: KeyInput, options?: EncryptOptions): string {
-    return encryptCompactSync(this.#input, key, options);
+    return compactJwe(createJweSync({ ...this.#input }, key, options));
   }
 
   /**
@@ -98,6 +93,6 @@ export class CompactEncrypt {
    * @returns Resolved Compact JWE string.
    */
   async encrypt(key: KeyInput, options?: EncryptOptions): Promise<string> {
-    return await encryptCompact(this.#input, key, options);
+    return compactJwe(await createJwe({ ...this.#input }, key, options));
   }
 }

@@ -1,4 +1,16 @@
-import type { KeyObject } from "node:crypto";
+/**
+ * Structural Node.js `KeyObject` interface (1:1 aligned with `jose.KeyObject`),
+ * satisfied by `node:crypto` `KeyObject` instances as well as `jose.KeyObject`.
+ */
+export interface KeyObject {
+  /** Key type (`"secret"`, `"public"`, or `"private"`). */
+  type: string;
+}
+
+/**
+ * Web Crypto `CryptoKey` representation accepted as key input (1:1 aligned with `jose.CryptoKey`).
+ */
+export type CryptoKey = globalThis.CryptoKey;
 
 /**
  * JWE `"alg"` (Algorithm) Header Parameter values supported by `node-jwe`.
@@ -176,7 +188,7 @@ export interface JWEKeyManagementHeaderParameters {
 }
 
 /**
- * Flattened JWE JSON Serialization token representation passed to key resolvers.
+ * Flattened JWE JSON Serialization structure.
  */
 export interface FlattenedJWE {
   /** Base64URL-encoded Additional Authenticated Data when present. */
@@ -195,6 +207,17 @@ export interface FlattenedJWE {
   tag?: string;
   /** Shared unprotected header when present. */
   unprotected?: JWEHeaderParameters;
+}
+
+/**
+ * General JWE JSON Serialization structure supporting one or more recipients.
+ */
+export interface GeneralJWE extends Omit<
+  FlattenedJWE,
+  "encrypted_key" | "header"
+> {
+  /** Per-recipient JWE header and encrypted key entries. */
+  recipients: Pick<FlattenedJWE, "encrypted_key" | "header">[];
 }
 
 /**
@@ -238,6 +261,27 @@ export interface CompactDecryptResult {
 }
 
 /**
+ * Flattened JWE JSON Serialization decryption result.
+ */
+export interface FlattenedDecryptResult {
+  /** Decoded JWE Additional Authenticated Data bytes when present. */
+  additionalAuthenticatedData?: Uint8Array;
+  /** Decrypted plaintext bytes. */
+  plaintext: Uint8Array;
+  /** Parsed and authenticated JWE Protected Header when present. */
+  protectedHeader?: JWEHeaderParameters;
+  /** JWE Shared Unprotected Header when present (not integrity protected). */
+  sharedUnprotectedHeader?: JWEHeaderParameters;
+  /** JWE Per-Recipient Unprotected Header when present (not integrity protected). */
+  unprotectedHeader?: JWEHeaderParameters;
+}
+
+/**
+ * General JWE JSON Serialization decryption result.
+ */
+export type GeneralDecryptResult = FlattenedDecryptResult;
+
+/**
  * Additional resolved key property returned when a key resolver function is used.
  */
 export interface ResolvedKey<
@@ -264,5 +308,3 @@ export type GetKeyFunction<
  * Protected Header parameters returned by `decodeProtectedHeader`.
  */
 export type ProtectedHeaderParameters = JWEHeaderParameters;
-
-export type { KeyObject };

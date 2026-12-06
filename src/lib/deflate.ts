@@ -1,16 +1,26 @@
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 
+import type { JWEHeaderParameters } from "../types.js";
 import { JOSENotSupported, JWEInvalid } from "../util/errors.js";
 
 /**
- * Validates the optional JWE `"zip"` (Compression Algorithm) header parameter.
- * @param header - JOSE header carrying an optional `"zip"` member.
- * @param header.zip - Optional compression algorithm identifier.
+ * Validates the optional JWE `"zip"` (Compression Algorithm) header parameter,
+ * requiring `"DEF"` and integrity protection in the JWE Protected Header.
+ * @param joseHeader - Merged JOSE header object.
+ * @param protectedHeader - JWE Protected Header object when present.
  */
-export function validateZip(header: { zip?: unknown }): void {
-  if (header.zip !== undefined && header.zip !== "DEF") {
+export function validateZip(
+  joseHeader: JWEHeaderParameters,
+  protectedHeader: JWEHeaderParameters | undefined,
+): void {
+  if (joseHeader.zip !== undefined && joseHeader.zip !== "DEF") {
     throw new JOSENotSupported(
       'Unsupported JWE "zip" (Compression Algorithm) Header Parameter value.',
+    );
+  }
+  if (joseHeader.zip !== undefined && !protectedHeader?.zip) {
+    throw new JWEInvalid(
+      'JWE "zip" (Compression Algorithm) Header Parameter MUST be in a protected header.',
     );
   }
 }
@@ -31,7 +41,7 @@ export function compressPlaintext(plaintext: Uint8Array): Uint8Array {
 /**
  * Decompresses raw DEFLATE JWE plaintext with decompression-bomb protection.
  * @param compressed - Compressed plaintext bytes.
- * @param maxDecompressedLength - Maximum allowed decompressed byte length (defaults to `250000`).
+ * @param maxDecompressedLength - Validated maximum allowed decompressed byte length (defaults to `250000`).
  * @returns Decompressed plaintext bytes.
  */
 export function decompressPlaintext(
@@ -42,11 +52,6 @@ export function decompressPlaintext(
   if (limit === 0) {
     throw new JOSENotSupported(
       'JWE "zip" (Compression Algorithm) Header Parameter is not supported.',
-    );
-  }
-  if (limit !== Infinity && (!Number.isSafeInteger(limit) || limit < 1)) {
-    throw new TypeError(
-      "maxDecompressedLength must be 0, a positive safe integer, or Infinity",
     );
   }
   try {

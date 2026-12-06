@@ -1,7 +1,6 @@
-import type { CompactJWEHeaderParameters } from "../types.js";
+import type { JWEHeaderParameters } from "../types.js";
 import { JOSENotSupported, JWEInvalid } from "../util/errors.js";
-import { decodeBase64url, strictDecoder } from "./buffer-utils.js";
-import { validateZip } from "./deflate.js";
+import { decodeBase64url, encodeAscii, strictDecoder } from "./buffer-utils.js";
 
 /**
  * Checks whether a value is a plain JSON object (`Object.prototype` or `null` prototype).
@@ -20,6 +19,27 @@ export function isPlainObject(
   }
   const proto = Object.getPrototypeOf(value) as object | null;
   return proto === null || Object.getPrototypeOf(proto) === null;
+}
+
+/**
+ * Checks whether all provided header objects have mutually disjoint property names.
+ * @param headers - Header objects to inspect.
+ * @returns `true` if no parameter name appears in more than one header.
+ */
+export function isDisjoint(...headers: (object | undefined)[]): boolean {
+  const parameters = new Set<string>();
+  for (const header of headers) {
+    if (!header) {
+      continue;
+    }
+    for (const parameter of Object.keys(header)) {
+      if (parameters.has(parameter)) {
+        return false;
+      }
+      parameters.add(parameter);
+    }
+  }
+  return true;
 }
 
 /**
@@ -56,8 +76,24 @@ export function assertUint8Array(
 export function decodeJweMember(value: string, label: string): Uint8Array {
   try {
     return decodeBase64url(value);
-  } catch {
-    throw new JWEInvalid(`Failed to base64url decode the ${label}`);
+  } catch (cause) {
+    throw new JWEInvalid(`Failed to base64url decode the ${label}`, { cause });
+  }
+}
+
+/**
+ * Encodes an ASCII token member (such as JWE AAD input) into bytes, rejecting non-ASCII characters.
+ * @param value - ASCII string to encode.
+ * @param label - Member label used in `JWEInvalid` diagnostics.
+ * @returns ASCII byte array.
+ */
+export function encodeAsciiMember(value: string, label: string): Uint8Array {
+  try {
+    return encodeAscii(value);
+  } catch (cause) {
+    throw new JWEInvalid(`The ${label} is not a valid base64url string`, {
+      cause,
+    });
   }
 }
 
@@ -70,19 +106,41 @@ export function decodeJweMember(value: string, label: string): Uint8Array {
  */
 export function parseJoseHeader(
   encoded: string,
-  ErrorClass: new (message: string) => Error,
+  ErrorClass: new (message: string, options?: { cause?: unknown }) => Error,
   message: string,
 ): Record<string, unknown> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(strictDecoder.decode(decodeBase64url(encoded)));
-  } catch {
-    throw new ErrorClass(message);
+  } catch (cause) {
+    throw new ErrorClass(message, { cause });
   }
   if (!isPlainObject(parsed)) {
     throw new ErrorClass(message);
   }
   return parsed;
+}
+
+/**
+ * Serializes and round-trip normalizes a JOSE header object, ensuring it is a valid JSON object.
+ * @param header - JOSE header object to normalize.
+ * @returns Tuple of `[normalizedHeader, serializedJson]`.
+ */
+export function serializeJoseHeader<T extends JWEHeaderParameters>(
+  header: T,
+): [header: T, serialized: string] {
+  let serialized: string;
+  let parsed: unknown;
+  try {
+    serialized = JSON.stringify(header);
+    parsed = JSON.parse(serialized);
+  } catch (cause) {
+    throw new JWEInvalid("JOSE Header is not valid JSON", { cause });
+  }
+  if (!isPlainObject(parsed)) {
+    throw new JWEInvalid("JOSE Header is not a JSON object");
+  }
+  return [parsed as T, serialized];
 }
 
 /**
@@ -106,115 +164,73 @@ export function validateAlgorithmOption(
 }
 
 /**
- * Validates and normalizes JWE headers, `"crit"`, `"zip"`, `"alg"`, and `"enc"` parameters.
- * @param protectedHeader - Caller-supplied or parsed JWE Protected Header.
- * @param crit - Optional map of recognized critical extension header parameters.
- * @param isProducer - Whether this validation runs during encryption (`true`) or decryption (`false`).
- * @returns Normalized protected header, optional serialized JSON string, `alg`, and `enc`.
+ * Enforces RFC 7515/7516 producer prohibition against duplicate names in `"crit"`.
+ * @param protectedHeader - JWE Protected Header object when present.
  */
-export function validateJweHeaders(
-  protectedHeader: CompactJWEHeaderParameters,
-  crit: Record<string, boolean> | undefined,
-  isProducer: true,
-): {
-  header: CompactJWEHeaderParameters;
-  serializedHeader: string;
-  alg: string;
-  enc: string;
-};
-export function validateJweHeaders(
-  protectedHeader: CompactJWEHeaderParameters,
-  crit: Record<string, boolean> | undefined,
-  isProducer: false,
-): {
-  header: CompactJWEHeaderParameters;
-  serializedHeader: undefined;
-  alg: string;
-  enc: string;
-};
-export function validateJweHeaders(
-  protectedHeader: CompactJWEHeaderParameters,
-  crit: Record<string, boolean> | undefined,
-  isProducer: boolean,
-): {
-  header: CompactJWEHeaderParameters;
-  serializedHeader: string | undefined;
-  alg: string;
-  enc: string;
-} {
-  let header = protectedHeader;
-  let serializedHeader: string | undefined;
-  if (isProducer) {
-    let parsed: unknown;
-    try {
-      serializedHeader = JSON.stringify(protectedHeader);
-      parsed = JSON.parse(serializedHeader);
-    } catch (cause) {
-      throw new JWEInvalid("JOSE Header is not valid JSON", { cause });
-    }
-    if (!isPlainObject(parsed)) {
-      throw new JWEInvalid("JOSE Header is not a JSON object");
-    }
-    header = parsed as CompactJWEHeaderParameters;
-    if (
-      Array.isArray(header.crit) &&
-      new Set(header.crit).size !== header.crit.length
-    ) {
-      throw new JWEInvalid(
-        '"crit" (Critical) Header Parameter MUST NOT contain duplicate values',
-      );
-    }
-  }
-
-  if (header.crit !== undefined) {
-    if (
-      !Array.isArray(header.crit) ||
-      header.crit.length === 0 ||
-      header.crit.some((item) => typeof item !== "string" || item.length === 0)
-    ) {
-      throw new JWEInvalid(
-        '"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present',
-      );
-    }
-    for (const parameter of header.crit) {
-      if (crit === undefined || !Object.hasOwn(crit, parameter)) {
-        throw new JOSENotSupported(
-          `Extension Header Parameter "${parameter}" is not recognized`,
-        );
-      }
-      if (
-        !Object.hasOwn(header, parameter) ||
-        header[parameter] === undefined
-      ) {
-        throw new JWEInvalid(
-          `Extension Header Parameter "${parameter}" is missing`,
-        );
-      }
-    }
-  }
-
-  validateZip(header);
-
-  const { alg, enc } = header;
-  if (typeof alg !== "string" || !alg) {
+export function validateCritDuplicates(
+  protectedHeader: JWEHeaderParameters | undefined,
+): void {
+  const crit = protectedHeader?.crit;
+  if (Array.isArray(crit) && new Set(crit).size !== crit.length) {
     throw new JWEInvalid(
-      isProducer
-        ? 'JWE "alg" (Algorithm) Header Parameter missing or invalid'
-        : "missing JWE Algorithm (alg) in JWE Header",
+      '"crit" (Critical) Header Parameter MUST NOT contain duplicate values',
     );
   }
-  if (typeof enc !== "string" || !enc) {
+}
+
+/**
+ * Enforces RFC 7516 Section 4.1.13 `"crit"` (Critical) header validation rules across protected and merged headers.
+ * @param critOption - Optional map of recognized critical extension header names to required integrity protection.
+ * @param protectedHeader - JWE Protected Header object when present.
+ * @param joseHeader - Merged JOSE header across protected, shared unprotected, and per-recipient headers.
+ */
+export function validateCrit(
+  critOption: Record<string, boolean> | undefined,
+  protectedHeader: JWEHeaderParameters | undefined,
+  joseHeader: JWEHeaderParameters,
+): void {
+  if (joseHeader.crit !== undefined && protectedHeader?.crit === undefined) {
     throw new JWEInvalid(
-      isProducer
-        ? 'JWE "enc" (Encryption Algorithm) Header Parameter missing or invalid'
-        : "missing JWE Encryption Algorithm (enc) in JWE Header",
+      '"crit" (Critical) Header Parameter MUST be integrity protected',
+    );
+  }
+  if (protectedHeader?.crit === undefined) {
+    return;
+  }
+  if (
+    !Array.isArray(protectedHeader.crit) ||
+    protectedHeader.crit.length === 0 ||
+    protectedHeader.crit.some(
+      (item) => typeof item !== "string" || item.length === 0,
+    )
+  ) {
+    throw new JWEInvalid(
+      '"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present',
     );
   }
 
-  return {
-    header,
-    serializedHeader,
-    alg,
-    enc,
-  };
+  for (const parameter of protectedHeader.crit) {
+    if (critOption === undefined || !Object.hasOwn(critOption, parameter)) {
+      throw new JOSENotSupported(
+        `Extension Header Parameter "${parameter}" is not recognized`,
+      );
+    }
+    if (
+      !Object.hasOwn(joseHeader, parameter) ||
+      joseHeader[parameter] === undefined
+    ) {
+      throw new JWEInvalid(
+        `Extension Header Parameter "${parameter}" is missing`,
+      );
+    }
+    if (
+      critOption[parameter] &&
+      (!Object.hasOwn(protectedHeader, parameter) ||
+        protectedHeader[parameter] === undefined)
+    ) {
+      throw new JWEInvalid(
+        `Extension Header Parameter "${parameter}" MUST be integrity protected`,
+      );
+    }
+  }
 }

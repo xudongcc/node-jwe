@@ -20,6 +20,23 @@ const pool = new Uint8Array(POOL_SIZE);
 let poolOffset = POOL_SIZE;
 
 /**
+ * Encodes an ASCII-only string into a `Uint8Array`, throwing `TypeError` if any non-ASCII code unit is encountered.
+ * @param input - ASCII string to encode.
+ * @returns Encoded ASCII byte array.
+ */
+export function encodeAscii(input: string): Uint8Array {
+  const bytes = new Uint8Array(input.length);
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code > 127) {
+      throw new TypeError("non-ASCII string encountered in encode()");
+    }
+    bytes[i] = code;
+  }
+  return bytes;
+}
+
+/**
  * Encodes a UTF-8 string or `Uint8Array` into unpadded Base64URL.
  * @param input - UTF-8 string or raw bytes.
  * @returns Unpadded Base64URL string.

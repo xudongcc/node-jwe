@@ -30,6 +30,7 @@ import {
 } from "./content-encryption.js";
 import {
   type JweAlgorithmDescriptor,
+  type JweCekTransportDescriptor,
   type JweEncryptionDescriptor,
   resolveJweEncryption,
 } from "./jwe-algorithms.js";
@@ -233,15 +234,6 @@ function parsePbes2Header(
 ): { p2c: number; salt: Uint8Array } {
   if (typeof joseHeader.p2c !== "number") {
     throw new JWEInvalid('JOSE Header "p2c" (PBES2 Count) missing or invalid');
-  }
-  if (
-    maxPBES2Count !== undefined &&
-    maxPBES2Count !== Infinity &&
-    (!Number.isSafeInteger(maxPBES2Count) || maxPBES2Count < 1)
-  ) {
-    throw new TypeError(
-      "maxPBES2Count must be a positive safe integer or Infinity",
-    );
   }
   const p2cLimit = maxPBES2Count ?? 10_000;
   if (joseHeader.p2c > p2cLimit) {
@@ -560,6 +552,30 @@ function assertNoEncryptedKey(hasEncryptedKey: boolean): void {
  * @returns Tuple of `[cek, encryptedKey, headerParameters]`.
  */
 export function encryptKeyManagementSync(
+  entry: JweCekTransportDescriptor,
+  enc: JweEncryptionDescriptor,
+  key: KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
+  providedCek?: Uint8Array,
+  providedParameters?: JWEKeyManagementHeaderParameters,
+): [
+  cek: KeyObject | Uint8Array,
+  encryptedKey: Uint8Array,
+  parameters: JWEHeaderParameters | undefined,
+];
+export function encryptKeyManagementSync(
+  entry: JweAlgorithmDescriptor,
+  enc: JweEncryptionDescriptor,
+  key: KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
+  providedCek?: Uint8Array,
+  providedParameters?: JWEKeyManagementHeaderParameters,
+): [
+  cek: KeyObject | Uint8Array,
+  encryptedKey: Uint8Array | undefined,
+  parameters: JWEHeaderParameters | undefined,
+];
+export function encryptKeyManagementSync(
   entry: JweAlgorithmDescriptor,
   enc: JweEncryptionDescriptor,
   key: KeyObject | Uint8Array,
@@ -697,6 +713,34 @@ export function encryptKeyManagementSync(
  * @param providedParameters - Optional caller-supplied key management parameters.
  * @returns Tuple of `[cek, encryptedKey, headerParameters]`.
  */
+export function encryptKeyManagementAsync(
+  entry: JweCekTransportDescriptor,
+  enc: JweEncryptionDescriptor,
+  key: CryptoKey | KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
+  providedCek?: Uint8Array,
+  providedParameters?: JWEKeyManagementHeaderParameters,
+): Promise<
+  [
+    cek: CryptoKey | KeyObject | Uint8Array,
+    encryptedKey: Uint8Array,
+    parameters: JWEHeaderParameters | undefined,
+  ]
+>;
+export function encryptKeyManagementAsync(
+  entry: JweAlgorithmDescriptor,
+  enc: JweEncryptionDescriptor,
+  key: CryptoKey | KeyObject | Uint8Array,
+  joseHeader: JWEHeaderParameters,
+  providedCek?: Uint8Array,
+  providedParameters?: JWEKeyManagementHeaderParameters,
+): Promise<
+  [
+    cek: CryptoKey | KeyObject | Uint8Array,
+    encryptedKey: Uint8Array | undefined,
+    parameters: JWEHeaderParameters | undefined,
+  ]
+>;
 export async function encryptKeyManagementAsync(
   entry: JweAlgorithmDescriptor,
   enc: JweEncryptionDescriptor,

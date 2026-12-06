@@ -1,5 +1,3 @@
-import type { KeyObject } from "node:crypto";
-
 import {
   decryptCompact,
   decryptCompactSync,
@@ -8,8 +6,11 @@ import {
 } from "../../lib/jwe-decrypt.js";
 import type {
   CompactDecryptResult,
+  CompactJWEHeaderParameters,
+  CryptoKey,
   DecryptOptions,
   KeyInput,
+  KeyObject,
   ResolvedKey,
 } from "../../types.js";
 
@@ -19,7 +20,7 @@ import type {
 export type CompactDecryptGetKey<
   KeyType extends CryptoKey | KeyObject | Uint8Array =
     CryptoKey | KeyObject | Uint8Array,
-> = DecryptGetKey<KeyType>;
+> = DecryptGetKey<CompactJWEHeaderParameters, KeyType>;
 
 /**
  * Synchronous dynamic key resolution callback accepted by `compactDecryptSync`.
@@ -27,7 +28,7 @@ export type CompactDecryptGetKey<
 export type CompactDecryptSyncGetKey<
   KeyType extends CryptoKey | KeyObject | Uint8Array =
     CryptoKey | KeyObject | Uint8Array,
-> = DecryptSyncGetKey<KeyType>;
+> = DecryptSyncGetKey<CompactJWEHeaderParameters, KeyType>;
 
 /**
  * Synchronously decrypts a Compact JWE string or UTF-8 byte array.

@@ -4,7 +4,7 @@
   "packageManager": "pnpm@10.30.3",
   "type": "module",
   "sideEffects": false,
-  "description": "Zero-dependency synchronous and asynchronous Compact JWE powered by node:crypto",
+  "description": "Zero-dependency synchronous and asynchronous RFC 7516 JWE (Compact, Flattened, General) powered by node:crypto",
   "keywords": [
     "jwe",
     "jose",
