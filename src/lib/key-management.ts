@@ -13,37 +13,33 @@ import {
   publicEncrypt,
 } from "node:crypto";
 
-import {
-  JOSENotSupported,
-  JWEDecryptionFailed,
-  JWEInvalid,
-} from "../errors.js";
 import type {
   JWEHeaderParameters,
   JWEKeyManagementHeaderParameters,
 } from "../types.js";
 import {
-  type JweAlgorithmDescriptor,
-  type JweEncryptionDescriptor,
-  resolveJweEncryption,
-} from "./algorithms.js";
-import {
-  decodeJweMember,
-  encodeBase64url,
-  isPlainObject,
-} from "./base64url.js";
+  JOSENotSupported,
+  JWEDecryptionFailed,
+  JWEInvalid,
+} from "../util/errors.js";
+import { encodeBase64url, randomBytesSync } from "./buffer-utils.js";
 import {
   checkCekLength,
   decryptContentSync,
   encryptContentSync,
 } from "./content-encryption.js";
 import {
+  type JweAlgorithmDescriptor,
+  type JweEncryptionDescriptor,
+  resolveJweEncryption,
+} from "./jwe-algorithms.js";
+import {
   isCryptoKey,
   isNonExtractableCryptoKey,
   prepareKey,
   prepareKeySync,
-} from "./keys.js";
-import { randomBytesSync } from "./random.js";
+} from "./key.js";
+import { decodeJweMember, isPlainObject } from "./validate.js";
 
 const EMPTY_BYTES = new Uint8Array(0);
 const AES_KW_IV = Buffer.alloc(8, 0xa6);

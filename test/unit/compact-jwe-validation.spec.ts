@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import * as jose from "jose";
 
 import {
+  base64url,
   compactDecrypt,
   compactDecryptSync,
   CompactEncrypt,
@@ -22,8 +23,11 @@ import {
   errors,
   type JWK,
 } from "../../src/index.js";
-import { decodeBase64url, isPlainObject } from "../../src/lib/base64url.js";
-import { randomBytesSync } from "../../src/lib/random.js";
+import {
+  decodeBase64url,
+  randomBytesSync,
+} from "../../src/lib/buffer-utils.js";
+import { isPlainObject } from "../../src/lib/validate.js";
 
 const encoder = new TextEncoder();
 const plaintext = encoder.encode(
@@ -1676,6 +1680,25 @@ describe("node-jwe validation, error parity, compression, crit, and package expo
       compactDecrypt(unknownAlgEmptyEk, async () => secret16),
     ).rejects.toThrow(
       'Invalid or unsupported "alg" (JWE Algorithm) header value',
+    );
+
+    // Public base64url namespace parity with jose.base64url
+    expect(base64url.encode("Hello World!")).toBe(
+      jose.base64url.encode("Hello World!"),
+    );
+    expect(base64url.encode(plaintext)).toBe(jose.base64url.encode(plaintext));
+    expect(base64url.decode("SGVsbG8gV29ybGQh")).toEqual(
+      jose.base64url.decode("SGVsbG8gV29ybGQh"),
+    );
+    expect(base64url.decode(encoder.encode("SGVsbG8gV29ybGQh"))).toEqual(
+      jose.base64url.decode(encoder.encode("SGVsbG8gV29ybGQh")),
+    );
+    expect(() => base64url.encode(123 as never)).toThrow(TypeError);
+    expect(() => base64url.decode(123 as never)).toThrow(
+      "The input to be decoded is not correctly encoded.",
+    );
+    expect(() => base64url.decode("SGVs+G8=")).toThrow(
+      "The input to be decoded is not correctly encoded.",
     );
   });
 });

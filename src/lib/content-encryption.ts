@@ -6,33 +6,10 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-import { JWEDecryptionFailed, JWEInvalid } from "../errors.js";
-import type { JweEncryptionDescriptor } from "./algorithms.js";
-import { isCryptoKey } from "./keys.js";
-import { randomBytesSync } from "./random.js";
-
-const MAX_INT32 = 2 ** 32;
-
-/**
- * Encodes the bit length of `byteLength` as an 8-byte unsigned big-endian integer (`AL`).
- * @param byteLength - Byte length of the Additional Authenticated Data.
- * @returns 8-byte big-endian bit-length buffer.
- */
-function uint64beBits(byteLength: number): Uint8Array {
-  const bitLength = byteLength * 8;
-  const high = Math.floor(bitLength / MAX_INT32);
-  const low = bitLength >>> 0;
-  return new Uint8Array([
-    (high >>> 24) & 0xff,
-    (high >>> 16) & 0xff,
-    (high >>> 8) & 0xff,
-    high & 0xff,
-    (low >>> 24) & 0xff,
-    (low >>> 16) & 0xff,
-    (low >>> 8) & 0xff,
-    low & 0xff,
-  ]);
-}
+import { JWEDecryptionFailed, JWEInvalid } from "../util/errors.js";
+import { randomBytesSync, uint64beBits } from "./buffer-utils.js";
+import type { JweEncryptionDescriptor } from "./jwe-algorithms.js";
+import { isCryptoKey } from "./key.js";
 
 /**
  * Combines `cipher.update()` and `cipher.final()` buffers without copying when one part is empty.

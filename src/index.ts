@@ -1,6 +1,6 @@
-import * as errors from "./errors.js";
+import * as base64url from "./util/base64url.js";
+import * as errors from "./util/errors.js";
 
-export { errors };
 export type {
   CompactDecryptGetKey,
   CompactDecryptSyncGetKey,
@@ -27,4 +27,5 @@ export type {
   ProtectedHeaderParameters,
   ResolvedKey,
 } from "./types.js";
+export { base64url, errors };
 export { decodeProtectedHeader } from "./util/decode-protected-header.js";

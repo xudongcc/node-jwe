@@ -1,6 +1,19 @@
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 
-import { JOSENotSupported, JWEInvalid } from "../errors.js";
+import { JOSENotSupported, JWEInvalid } from "../util/errors.js";
+
+/**
+ * Validates the optional JWE `"zip"` (Compression Algorithm) header parameter.
+ * @param header - JOSE header carrying an optional `"zip"` member.
+ * @param header.zip - Optional compression algorithm identifier.
+ */
+export function validateZip(header: { zip?: unknown }): void {
+  if (header.zip !== undefined && header.zip !== "DEF") {
+    throw new JOSENotSupported(
+      'Unsupported JWE "zip" (Compression Algorithm) Header Parameter value.',
+    );
+  }
+}
 
 /**
  * Compresses JWE plaintext using raw DEFLATE (`"zip": "DEF"`).

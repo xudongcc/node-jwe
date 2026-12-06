@@ -1,6 +1,89 @@
-import { JOSENotSupported, JWEInvalid } from "../errors.js";
 import type { CompactJWEHeaderParameters } from "../types.js";
-import { isPlainObject } from "./base64url.js";
+import { JOSENotSupported, JWEInvalid } from "../util/errors.js";
+import { decodeBase64url, strictDecoder } from "./buffer-utils.js";
+import { validateZip } from "./deflate.js";
+
+/**
+ * Checks whether a value is a plain JSON object (`Object.prototype` or `null` prototype).
+ * @param value - Candidate value to check.
+ * @returns `true` if `value` is a plain object.
+ */
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Object.prototype.toString.call(value) !== "[object Object]"
+  ) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value) as object | null;
+  return proto === null || Object.getPrototypeOf(proto) === null;
+}
+
+/**
+ * Asserts that a builder setter has not already been invoked.
+ * @param value - Current builder slot value.
+ * @param methodName - Name of the setter method for diagnostics.
+ */
+export function assertNotSet(value: unknown, methodName: string): void {
+  if (value !== undefined) {
+    throw new TypeError(`${methodName} can only be called once`);
+  }
+}
+
+/**
+ * Asserts that `value` is a `Uint8Array` instance.
+ * @param value - Candidate value to check.
+ * @param label - Human-readable label for `TypeError` diagnostics.
+ */
+export function assertUint8Array(
+  value: unknown,
+  label: string,
+): asserts value is Uint8Array {
+  if (!(value instanceof Uint8Array)) {
+    throw new TypeError(`${label} must be an instance of Uint8Array`);
+  }
+}
+
+/**
+ * Decodes a Base64URL JWE member or throws `JWEInvalid` with a member-specific message.
+ * @param value - Base64URL string for a JWE member.
+ * @param label - Member label used in diagnostics.
+ * @returns Decoded byte array.
+ */
+export function decodeJweMember(value: string, label: string): Uint8Array {
+  try {
+    return decodeBase64url(value);
+  } catch {
+    throw new JWEInvalid(`Failed to base64url decode the ${label}`);
+  }
+}
+
+/**
+ * Base64URL-decodes, strictly UTF-8-decodes, and JSON-parses a JOSE header object.
+ * @param encoded - Base64URL-encoded JOSE header string.
+ * @param ErrorClass - Error constructor to throw on failure.
+ * @param message - Diagnostic message passed to `ErrorClass`.
+ * @returns Parsed plain JSON header object.
+ */
+export function parseJoseHeader(
+  encoded: string,
+  ErrorClass: new (message: string) => Error,
+  message: string,
+): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(strictDecoder.decode(decodeBase64url(encoded)));
+  } catch {
+    throw new ErrorClass(message);
+  }
+  if (!isPlainObject(parsed)) {
+    throw new ErrorClass(message);
+  }
+  return parsed;
+}
 
 /**
  * Validates an algorithm allowlist option array (`keyManagementAlgorithms` / `contentEncryptionAlgorithms`).
@@ -110,11 +193,7 @@ export function validateJweHeaders(
     }
   }
 
-  if (header.zip !== undefined && header.zip !== "DEF") {
-    throw new JOSENotSupported(
-      'Unsupported JWE "zip" (Compression Algorithm) Header Parameter value.',
-    );
-  }
+  validateZip(header);
 
   const { alg, enc } = header;
   if (typeof alg !== "string" || !alg) {

@@ -4,7 +4,7 @@ Zero-dependency synchronous and asynchronous [RFC 7516](https://www.rfc-editor.o
 
 ## Features
 
-- **1:1 `jose` Compact JWE compatibility**: `CompactEncrypt`, `compactDecrypt`, `decodeProtectedHeader`, and `errors`.
+- **1:1 `jose` Compact JWE compatibility**: `CompactEncrypt`, `compactDecrypt`, `decodeProtectedHeader`, `base64url`, and `errors`.
 - **Synchronous APIs**: `CompactEncrypt.prototype.encryptSync` and `compactDecryptSync` for synchronous contexts such as ORM custom column types and serializers.
 - **Zero runtime dependencies**: Built exclusively on Node.js `node:crypto` and `node:zlib`.
 - **Full RFC 7518 JWE algorithm matrix**:

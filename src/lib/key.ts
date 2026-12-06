@@ -5,15 +5,18 @@ import {
   KeyObject,
 } from "node:crypto";
 
-import { JOSENotSupported } from "../errors.js";
 import type { JWK } from "../types.js";
+import { JOSENotSupported } from "../util/errors.js";
+import { decodeBase64url } from "./buffer-utils.js";
 import type {
   JweAlgorithmDescriptor,
   JweEncryptionDescriptor,
-} from "./algorithms.js";
-import { decodeBase64url, isPlainObject } from "./base64url.js";
+} from "./jwe-algorithms.js";
+import type { KeyDescriptor } from "./key-descriptor.js";
+import { isPlainObject } from "./validate.js";
 
-type AnyKeyDescriptor = JweAlgorithmDescriptor | JweEncryptionDescriptor;
+type AnyKeyDescriptor =
+  JweAlgorithmDescriptor | JweEncryptionDescriptor | KeyDescriptor;
 
 const jwkKeyCache = new WeakMap<object, KeyObject>();
 

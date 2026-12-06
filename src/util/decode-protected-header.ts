@@ -1,8 +1,10 @@
-import { parseJoseHeader } from "../lib/base64url.js";
+import { parseJoseHeader } from "../lib/validate.js";
 import type { ProtectedHeaderParameters } from "../types.js";
 
+export type { ProtectedHeaderParameters };
+
 /**
- * Decodes the Protected Header of a Compact or JSON-serialized JWE/JWS token without decrypting it.
+ * Decodes the Protected Header of a Compact or JSON-serialized JWE/JWS token without authenticating it.
  * @param token - Compact token string or JSON serialization object containing `protected`.
  * @returns Parsed JOSE Protected Header object.
  */

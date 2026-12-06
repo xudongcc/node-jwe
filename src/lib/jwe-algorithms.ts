@@ -1,22 +1,10 @@
-import { JOSENotSupported } from "../errors.js";
+import { JOSENotSupported } from "../util/errors.js";
+import type { KeyDescriptor } from "./key-descriptor.js";
 
 /**
  * Shared fields on all supported JWE Key Management (`"alg"`) descriptors.
  */
-export interface JweAlgorithmBaseDescriptor {
-  alg: string;
-  kty: readonly string[];
-  secret: boolean;
-  subtle: {
-    name: string;
-    hash?: string;
-    length?: number;
-  };
-  ops: readonly [
-    encrypt: string | readonly string[] | undefined,
-    decrypt: string | readonly string[] | undefined,
-  ];
-}
+export type JweAlgorithmBaseDescriptor = KeyDescriptor;
 
 /**
  * Discriminated union descriptor for a supported JWE Key Management (`"alg"`) algorithm.
@@ -56,9 +44,7 @@ export type JweAlgorithmDescriptor =
 /**
  * Shared fields on all supported JWE Content Encryption (`"enc"`) descriptors.
  */
-export interface JweEncryptionBaseDescriptor {
-  alg: string;
-  kty: readonly string[];
+export interface JweEncryptionBaseDescriptor extends KeyDescriptor {
   secret: true;
   ops: readonly ["encrypt", "decrypt"];
   cekBits: 128 | 192 | 256 | 384 | 512;
