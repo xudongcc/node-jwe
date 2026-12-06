@@ -47,8 +47,7 @@
     "node": ">=24.0.0"
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -117,7 +116,12 @@
           "npmPublish": true
         }
       ],
-      "@semantic-release/github"
+      [
+        "@semantic-release/github",
+        {
+          "failCommentCondition": false
+        }
+      ]
     ]
   }
 }
