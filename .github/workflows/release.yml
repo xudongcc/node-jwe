@@ -62,10 +62,4 @@ jobs:
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ -z "$NPM_TOKEN" ] && ! npm view node-jwe version >/dev/null 2>&1; then
-            echo "::notice::Skipping semantic-release until node-jwe is published once on npm (for OIDC Trusted Publishing) or NPM_TOKEN is configured."
-            exit 0
-          fi
-          pnpm exec semantic-release
+        run: pnpm exec semantic-release
